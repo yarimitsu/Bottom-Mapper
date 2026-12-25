@@ -114,8 +114,12 @@ function initMap() {
   state.map = m;
   L.control.zoom({ position: 'topleft' }).addTo(m);
   L.control.scale({ position: 'bottomleft', metric: false, imperial: true }).addTo(m);
+  m.createPane('offshore').style.zIndex = 190;
   m.createPane('depth').style.zIndex = 200;
   m.createPane('chart').style.zIndex = 250;
+  m.createPane('soundings').style.zIndex = 300;
+  state.soundings = LAYERS.soundings({ pane: 'soundings', minZoom: 14, maxZoom: 18, unit: state.unit });
+  showSoundings(setting('soundings', 'on') === 'on');
   let v;
   try { v = JSON.parse(setting('view', 'null')); } catch (_) { v = null; }
   if (v) m.setView([v[0], v[1]], v[2]);
@@ -136,6 +140,17 @@ function initMap() {
   state.line = L.polyline([], { color: '#d4145a', weight: 3, dashArray: '8 8', interactive: false }).addTo(m);
   state.spotLayer = L.layerGroup().addTo(m);
   watchPointer(m);
+}
+
+function showPale(on) {
+  $('#m-pale').setAttribute('aria-pressed', on);
+  LAYERS.setPale(on);
+  for (const layer of [state.depthLayer, state.offshore]) if (layer) layer.redraw();
+}
+
+function showSoundings(on) {
+  $('#m-soundings').setAttribute('aria-pressed', on);
+  if (on) state.soundings.addTo(state.map); else state.soundings.remove();
 }
 
 // ---------- which map is showing ----------
@@ -166,7 +181,7 @@ const megabytes = (n) => `${Math.round(n / 1e6)} MB`;
 function showMapState() {
   const pill = $('#map-state'), text = $('#m-state'), save = $('#m-save');
   const kind = state.mapKind;
-  const bad = !kind || state.mapFailed;
+  const bad = !kind || kind === 'preview' || state.mapFailed;
   let short = '', long = '';
   if (kind === 'saved') {
     long = 'Saved on this device. It works with no signal.';
@@ -178,9 +193,9 @@ function showMapState() {
     short = 'Map open for this visit only';
     long = 'This map was opened from a file and could not be saved. It will be gone when the page closes.';
   } else if (kind === 'preview') {
-    short = 'Preview map: detail near Gustavus only';
-    long = 'This is a small preview, because the page was opened from a file. The full map is on the website, or open '
-      + 'the .obpack file below.';
+    short = 'Small preview: the bottom shows only near Gustavus';
+    long = 'This is a small preview, because the page was opened from a file. For the full map on this computer, '
+      + 'double-click open_full_map.cmd in the same folder, or use the website.';
   } else {
     short = 'No map. Connect to the internet and save it';
     long = 'No map is saved on this device. Connect to the internet, reopen the app and save the map.';
@@ -265,6 +280,18 @@ async function openMap() {
   } catch (err) {
     console.error(err);
     showMapState();
+  }
+}
+
+// The app works without this layer, so a failure is only logged
+async function openOffshore() {
+  try {
+    LAYERS.setOffshore(await PACK.openOffshore());
+    state.offshore = LAYERS.depth({ minZoom: 8, maxZoom: 18, maxNativeZoom: 15, pane: 'offshore', offshore: true,
+      opacity: setting('depth', 100) / 100 }).addTo(state.map);
+    showDepth();
+  } catch (err) {
+    console.error(err);
   }
 }
 
@@ -597,12 +624,28 @@ function wire() {
     r.oninput = () => {
       saveSetting(k, r.value);
       if (state.pack) state[`${k}Layer`].setOpacity(r.value / 100);
+      if (k === 'depth' && state.offshore) state.offshore.setOpacity(r.value / 100);
     };
   }
+  $('#m-pale').onclick = () => {
+    const on = $('#m-pale').getAttribute('aria-pressed') !== 'true';
+    saveSetting('pale', on ? 'on' : 'off');
+    showPale(on);
+  };
+  showPale(setting('pale', 'on') === 'on');
+  $('#m-soundings').onclick = () => {
+    const on = !state.map.hasLayer(state.soundings);
+    saveSetting('soundings', on ? 'on' : 'off');
+    showSoundings(on);
+  };
   const units = document.querySelectorAll('#m-units button');
   const setUnit = (u) => {
     state.unit = u;
     saveSetting('unit', u);
+    if (state.soundings) {
+      state.soundings.options.unit = u;
+      state.soundings.redraw();
+    }
     for (const b of units) b.setAttribute('aria-pressed', b.dataset.u === u);
     $('#ramp').replaceChildren(...LAYERS.RAMP.slice(1, 10).map(([d, r, g, b]) => {
       const e = document.createElement('div'), i = document.createElement('i');
@@ -657,6 +700,7 @@ async function init() {
   keepAwake();
   saveApp();
   openMap();
+  openOffshore();
   try {
     await db.open();
     await refreshSpots();

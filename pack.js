@@ -190,23 +190,27 @@ const PACK = (() => {
     return saved;
   }
 
-  // ---------- preview ----------
+  // ---------- small maps kept in scripts ----------
 
   // A page opened by double-click may not read other files, but it may run a script
-  async function openPreview() {
+  async function openScript(src, name) {
     await new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = `${SITE}preview.js`;
+      s.src = src;
       s.onload = resolve;
-      s.onerror = () => reject(new Error('The preview map is missing.'));
+      s.onerror = () => reject(new Error(`${src} is missing.`));
       document.head.append(s);
     });
-    const text = atob(window.PREVIEW_MAP);
-    delete window.PREVIEW_MAP;
+    const text = atob(window[name]);
+    delete window[name];
     const bytes = new Uint8Array(text.length);
     for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
     return open(fromFile(new Blob([bytes])));
   }
 
-  return { openFile: (file) => open(fromFile(file)), openSite, openSaved, openPreview, siteIndex, save };
+  return {
+    openFile: (file) => open(fromFile(file)), openSite, openSaved, siteIndex, save,
+    openPreview: () => openScript(`${SITE}preview.js`, 'PREVIEW_MAP'),
+    openOffshore: () => openScript('data/offshore.js', 'OFFSHORE_MAP'),
+  };
 })();

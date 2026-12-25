@@ -223,18 +223,33 @@ button.danger { color: #ffb4ab; border-color: #ffb4ab; }
   #readout h1, #readout .tide { display: none; }
 }
 @media (max-width: 640px) {
-  #readout { flex-wrap: wrap; }
-  #readout .brand { display: none; }
-  #readout .cell { min-width: 90px; padding: 6px 10px; }
-  #readout .cell:last-child { flex-basis: 100%; }
-  #readout .lab { white-space: nowrap; }
+  /* Logo on the left; depth large beside it, speed and course stacked on the right,
+     position on one line below */
+  #readout {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: 20px 28px auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 5px 10px 5px 8px;
+  }
+  #readout .brand { grid-area: 1 / 1 / 4 / 2; padding: 0; }
+  #readout .brand img { width: 60px; height: 60px; }
+  #readout .cell { min-width: 0; padding: 0; border: 0; white-space: nowrap; }
+  #readout .lab { font-size: 12px; line-height: 20px; }
+  #readout #r-depth-cell { grid-area: 1 / 2 / 3 / 3; }
+  #readout #r-depth-cell b { font-size: 26px; line-height: 28px; }
+  #readout .small { grid-column: 3; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  #readout .small b { font-size: 17px; line-height: 20px; }
+  #readout .position { grid-area: 3 / 2 / 4 / 4; }
+  #readout .position .lab { display: none; }
+  #readout .position, #readout .position .sub { font-size: 14px; }
   #buttons { gap: 6px; }
   #buttons button { padding: 0 9px; font-size: 15px; }
   #goto { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; width: 94vw; }
   #goto > div:first-child { flex-basis: 100%; }
 }
 @media (max-width: 400px) {
-  #readout .cell { min-width: 80px; padding: 6px 8px; }
   #buttons { gap: 4px; }
   #buttons button { padding: 0 6px; font-size: 14px; }
 }

@@ -11,11 +11,10 @@ Address: https://bottom-mapper.oceanbight.com
 
 ## See it on this computer
 
-- **Quick look:** double-click `index.html`. It opens a small preview map, detailed only near
-  Gustavus. To see the full map this way, tap *Options*, *Open a map file*, and pick
-  `build/ocean_bight_juneau.obpack`. It has to be picked again each time.
-- **The full app, as on the website:** run `node tools/serve.js` in this folder and open the address
-  it prints.
+- **The full map:** double-click `open_full_map.cmd`. It opens the app in the browser, as on the website.
+  Close its window when finished. It needs Node.js.
+- **Quick look:** double-click `index.html`. This is a small preview that shows the bottom only near
+  Gustavus. Elsewhere it has the soundings but no relief.
 
 ## Put it online (once)
 
@@ -64,7 +63,10 @@ something is wrong. The essentials:
 - **The banner** shows the depth under the boat, or wherever you point a mouse or touch the map.
 - **Bright** is bottom measured by sonar. **Pale** is estimated between scattered soundings: the broad
   shape is a fair guide, but rocks and pinnacles may be missing. About 63% of the area is estimated,
-  including most of the water around Juneau.
+  including most of the water around Juneau. *Options* can turn the pale look off.
+- **Small bold numbers** appear when you zoom in. They are the soundings from NOAA's original survey sheets,
+  typically 15 to 60 m apart, where the chart prints only a few. Turn them off in *Options*. There are none where
+  newer sonar covers the whole bottom.
 - Depths are for average low tide (MLLW), with no tide correction.
 - **Spots exist only on the device.** Export them regularly (*Spots*, *Export GPX*) and copy the file
   elsewhere. Uninstalling the app or clearing Chrome's data deletes the spots and the map.
@@ -85,6 +87,8 @@ listed in `sw.js`, change `VERSION` there, or installed copies keep the old one.
 | Depth | NOAA survey H14230, Graves Harbor, 2025 | 4 m; not yet in BlueTopo |
 | Depth | USGS Open-File Report 02-391, lower Glacier Bay, 2001 | 5 m; BlueTopo marks it as interpolated |
 | Depth | Sonar from 10 cruises of the ships Healy, Sikuliaq and Thompson, 2010-2022 | 8 or 16 m; raw files from NOAA NCEI, corrected for tide here |
+| Depth | Zimmermann and Prescott 2015, central Gulf of Alaska | 100 m; offshore only, in `data/offshore.js` |
+| Soundings | NOAA survey sheets, 1926-2009, digitized by NOAA NCEI | 1.42 million, in `data/soundings.js` |
 | Chart | NOAA Chart Display Service, zoom 8-14 | layers 0-7; soundings in feet |
 
 **Coverage.** Sonar covers 37% of the water in the area (3,350 of 9,050 km2), at 4 to 30 m detail. BlueTopo
@@ -95,9 +99,34 @@ apart.
 **Which source wins.** The finest sonar at each place. Ship tracks are used only where nothing else
 measured the bottom. See `SOURCES` in `tools/build_depth.py`.
 
+**Offshore.** West and south of the main map, the shelf from Yakutat to Cape Ommaney comes from Zimmermann and
+Prescott's grid, made from corrected smooth sheets and sonar. It includes the Fairweather Ground. It is not
+used inside the main map, because its 100 m cells follow the soundings less closely there: in Lisianski Strait,
+0.9 m (median) against 0.3 m. The chart covers this area only at zoom 8-10.
+
 **Ship sonar.** It was recorded in transit, not by survey crews, so it is less exact. Of 202 files, 6 were
 left out for scatter and 10 for false depths of thousands of meters. Cruises differ from each other by up
 to 4 m (median). They are blended where they meet, and no depth is shifted to make them agree.
+
+**Soundings.** `tools/build_soundings.py` drops soundings NOAA rejected, those on full sonar coverage, and older
+ones within 60 m of a newer survey. Where numbers compete for space, the shallowest shows first. The
+relief between the soundings comes from BlueTopo, which used most of the same surveys: it matches them
+to 0.1-0.8 m (median, by area).
+
+**Positions.** Each survey was compared with modern sonar, NOAA's electronic charts and neighboring surveys.
+
+- Surveys from 1901-26 plot 180 to 300 m out of place, so they are left out, except H04640 at Cape Spencer,
+  which agrees within 20 m.
+- Of the later ones, 13 are left out: 6 in Taku Inlet, which has silted up since, 6 that are 30 to 310 m out,
+  and 1 with depths in the wrong unit. See `EXCLUDE` in `tools/build_soundings.py`.
+- The rest agree within about 25 m, and most within 10 m. One, H10013 in Tenakee Inlet, had nothing to be
+  compared with.
+- The chart pictures match the coastline in NOAA's chart data, with no measurable offset (391 tiles).
+- Soundings are stored to 2.5 m. NAD83 and WGS84 are treated as the same, which adds 1-2 m.
+
+NOAA's Alaska Fisheries Science Center corrected old sheets by hand for its smooth sheet compilations
+(Zimmermann and Prescott, NOAA Technical Memorandum NMFS-AFSC-287), but those stop at Cross Sound and
+leave out the inside waters.
 
 **Datum.** Raw BlueTopo depths here read up to 2.4 m too deep compared with charts, because they are
 on NAVD88. NOAA's VDatum does not cover Alaska, so `tools/datum.py` estimates the offset from 30 NOAA
@@ -139,8 +168,11 @@ R 4.5.1 with sf 1.0-21, terra 1.8-70 and xml2. Python packages are in `tools/req
     python tools/fetch_chart.py build          # about 40 minutes; rerun to resume
     python tools/make_pack.py build build/ocean_bight_juneau.obpack
     python tools/make_site_map.py build/ocean_bight_juneau.obpack
+    python tools/build_soundings.py build BLUETOPO_ONLY.obpack     # about a minute
+    python tools/build_offshore.py build
 
-The last step writes `map/`, which is what the website serves. Each new version adds about 490 MB to
+`BLUETOPO_ONLY.obpack` is a map built with `SOURCES` in `tools/build_depth.py` empty. `make_site_map.py` writes `map/`,
+which is what the website serves. Each new version adds about 490 MB to
 the repository's history, and GitHub Pages sites are limited to 1 GB, so delete the old version's folder
 when publishing a new one. Installed copies then offer *Update saved map*.
 

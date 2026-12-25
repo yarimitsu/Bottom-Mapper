@@ -2,12 +2,12 @@
 // pack.js saves it.
 //
 // Change VERSION with every edit to a file listed below, or tablets keep the old copy.
-const VERSION = '1';
+const VERSION = '2';
 const PREFIX = 'bottom-mapper-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'nav.js', 'pack.js', 'layers.js', 'app.js', 'manifest.json',
-  'icon-192.png', 'icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/fonts/Inter.woff2',
-  'vendor/fonts/SourceSerif4.woff2'];
+  'data/soundings.js', 'data/offshore.js', 'icon-192.png', 'icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet.css',
+  'vendor/fonts/Inter.woff2', 'vendor/fonts/SourceSerif4.woff2'];
 
 self.addEventListener('install', (e) => {
   // 'reload' skips the HTTP cache, which could otherwise mix old and new files

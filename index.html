@@ -8,6 +8,7 @@
 <meta name="description" content="Nautical chart and measured bottom relief for Juneau, Lynn Canal, Icy Strait and Cross Sound, Alaska. Works on a tablet or phone with no signal.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,10 +19,10 @@
 
 <div id="readout">
   <div class="brand"><img src="icon-192.png" alt="Ocean Bight logo" width="48" height="48"><h1>Bottom Mapper</h1></div>
-  <div class="cell"><span class="lab">Speed</span><b id="r-sog">-</b></div>
-  <div class="cell"><span class="lab">Course</span><b id="r-cog">-</b></div>
+  <div class="cell small"><span class="lab">Speed</span><b id="r-sog">-</b></div>
+  <div class="cell small"><span class="lab">Course</span><b id="r-cog">-</b></div>
   <div id="r-depth-cell" class="cell wide"><span class="lab"><span id="r-where">Depth under boat</span><span class="tide">, average low tide</span></span><b id="r-depth">-</b><span id="r-kind" class="sub"></span></div>
-  <div class="cell wide"><span class="lab">Position</span><button id="b-gps">Show my position</button><span id="r-pos"></span><span id="r-acc" class="sub"></span></div>
+  <div class="cell wide position"><span class="lab">Position</span><button id="b-gps">Show my position</button><span id="r-pos"></span><span id="r-acc" class="sub"></span></div>
 </div>
 
 <button id="map-state" class="hidden"></button>
@@ -65,14 +66,24 @@
     <button data-u="fm">Fathoms</button>
     <button data-u="m">Meters</button>
   </div>
+  <button id="m-pale">Pale where estimated</button>
+  <p class="hint">Turn this off for full color everywhere. The banner still says whether a depth is measured or
+    estimated.</p>
+  <button id="m-soundings">Survey soundings</button>
+  <p class="hint">Depths from NOAA's original survey sheets, 1926 to 2009, much closer together than on the chart. Zoom in
+    and more of them appear.</p>
   <h3>Depth colors</h3>
   <div id="ramp"></div>
   <p><b>Bright</b>: measured by sonar. The ledges and holes are real.</p>
-  <p><b>Pale</b>: estimated between scattered soundings. The broad shape is a fair guide, but rocks and pinnacles may
+  <p><b>Pale</b>, unless turned off above: estimated between scattered soundings. The broad shape is a fair guide, but rocks and pinnacles may
     be missing. Triangles are a sign of the estimate, not of the bottom.</p>
+  <p><b>Offshore</b>, west of 137°W and south of 57°45'N, the bottom is coarse: one depth per 100 meters, down to
+    1,000 meters.</p>
   <h3>Other maps</h3>
   <button id="m-load">Open a map file</button>
   <p id="m-info" class="hint"></p>
+  <p class="hint">Offshore bottom: Zimmermann and Prescott 2015, NOAA Alaska Fisheries Science Center. Soundings:
+    NOAA NCEI.</p>
 </div>
 
 <!-- Help -->
@@ -86,7 +97,9 @@
     <dt>Mark spot</dt><dd>Saves the boat's position at the moment you tap. Add a name, then tap Save.</dd>
     <dt>Spots</dt><dd>Lists saved spots, nearest first. Tap a name to see, edit or delete it. Tap <b>Go to</b> for
       distance and bearing.</dd>
-    <dt>Options</dt><dd>Fades the chart or the bottom color, changes units, and saves the map for use with no signal.</dd>
+    <dt>Options</dt><dd>Fades the chart or the bottom color, turns the pale look of estimated bottom and the
+      survey soundings on or off, changes units,
+      and saves the map for use with no signal.</dd>
     <dt>Press and hold the map</dt><dd>Adds a spot at that place.</dd>
   </dl>
 
@@ -107,6 +120,8 @@
     <li>Depths come from the map. They are not a sounder reading.</li>
     <li>It is for average low tide (MLLW). On a minus tide the water is shallower than shown.</li>
     <li><b>Measured</b> comes from sonar. <b>Estimated</b> can be wrong by 30 feet or more.</li>
+    <li>The small bold numbers that appear when you zoom in are soundings from NOAA's survey sheets, in the units you
+      chose. They are left out where newer sonar covers the whole bottom: touch the map there to see the depth.</li>
     <li>Numbers printed on the chart are always feet. If the chart and the readout disagree, trust the shallower
       one.</li>
   </ul>

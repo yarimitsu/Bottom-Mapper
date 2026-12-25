@@ -21,6 +21,7 @@ const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application
 // 24.29 m on NOAA survey H13402, which is 79.7 ft and displays as 79
 const ICY_STRAIT = [58.3748133922596, -135.830231940691];
 const JUNEAU = [58.30, -134.75];
+const FAIRWEATHER_M = 152;     // depth in the source grid at 58.2 N 138.4 W
 
 let passed = 0, failed = 0;
 function ok(name, condition, got) {
@@ -126,7 +127,7 @@ const pillText = `document.querySelector('#map-state').textContent`;
 // Opened by double-click: a real map at once, and a map file can be opened by hand
 async function testDoubleClick(b, profile) {
   ok('FILE: preview map shows by itself', await b.until(`state.mapKind === 'preview'`), await b.run(pillText));
-  ok('FILE: says it is a preview', (await b.run(pillText)).startsWith('Preview map'));
+  ok('FILE: says it is a preview', (await b.run(pillText)).startsWith('Small preview'));
   ok('FILE: does not ask for location by itself', await b.run(`state.watch === null`) && !await b.isHidden('#b-gps'));
   const d = await b.run(`LAYERS.depthAt(${ICY_STRAIT})`);
   ok('FILE: preview has depths', d && d.measured && Math.floor(d.depth * 3.28084) === 79, d);
@@ -221,6 +222,55 @@ async function testPointer(b) {
   await b.run(`setFollow(true)`);
 }
 
+// Dark pixels on the soundings layer: zero when no numbers are drawn
+const inked = `[...document.querySelectorAll('.leaflet-soundings-pane canvas')].reduce((sum, c) => {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 200 && d[i - 3] < 60) sum += 1;
+  return sum; }, 0)`;
+
+async function testPale(b) {
+  await b.run(`(setFollow(false), void state.map.setView([58.372, -134.66], 14, { animate: false }))`);
+  const brightness = `[...document.querySelectorAll('.leaflet-depth-pane canvas')].reduce((sum, c) => {
+    const d = c.getContext('2d').getImageData(0, 0, 256, 256).data;
+    for (let i = 0; i < d.length; i += 4) sum += d[i]; return sum; }, 0)`;
+  await b.until(`${brightness} > 0`);
+  await sleep(1500);
+  const pale = await b.run(brightness);
+  await b.click('#m-pale');
+  await sleep(1500);
+  await b.screenshot('2_not_pale');
+  const full = await b.run(brightness);
+  ok('estimated bottom gets full color', full > 0 && full < pale * 0.95, [pale, full]);
+  await b.click('#m-pale');
+  await sleep(1500);
+  ok('and turns pale again', await b.run(brightness) === pale, [pale, await b.run(brightness)]);
+  await b.run(`setFollow(true)`);
+}
+
+async function testSoundings(b) {
+  await b.run(`(setFollow(false), void state.map.setView([58.372, -134.66], 16, { animate: false }))`);
+  ok('soundings appear in Auke Bay', await b.until(`${inked} > 5000`), await b.run(inked));
+  await sleep(1000);
+  const feet = await b.run(inked);
+  await b.screenshot('2_soundings');
+  await b.click('#m-units [data-u="fm"]');
+  await sleep(1000);
+  const fathoms = await b.run(inked);
+  ok('soundings change with the units', fathoms > 1000 && fathoms !== feet, [feet, fathoms]);
+  await b.click('#m-units [data-u="ft"]');
+  await b.click('#m-soundings');
+  ok('soundings turn off', await b.run(inked) === 0);
+  await b.click('#m-soundings');
+  ok('soundings turn back on', await b.until(`${inked} > 5000`), await b.run(inked));
+  await b.run(`void state.map.setView([58.372, -134.66], 13, { animate: false })`);
+  await sleep(500);
+  ok('no soundings when zoomed out', await b.run(inked) === 0, await b.run(inked));
+  await b.until(`!!state.offshore`);
+  const depth = await b.run(`LAYERS.depthAt(58.2, -138.4)`);
+  ok('offshore depth on the Fairweather Ground', depth && Math.abs(depth.depth - FAIRWEATHER_M) < 2 && !depth.measured, depth);
+  await b.run(`setFollow(true)`);
+}
+
 async function testSpots(b, profile) {
   await b.run(`setFollow(true)`);
   await b.click('#b-mark');
@@ -281,6 +331,10 @@ async function testPanels(b) {
     const wide = await b.run(`[...document.querySelectorAll('#buttons button, #goto, #readout > div, #readout .sub, #map-state')]
       .filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; }).length`);
     ok(`controls fit the screen: ${name}`, wide === 0, wide);
+    const logo = await b.run(`document.querySelector('.brand img').getBoundingClientRect().width`);
+    ok(`logo shows: ${name}`, logo >= 48, logo);
+    const tall = await b.run(`document.querySelector('#readout').offsetHeight`);
+    ok(`readout is no taller than 90 px: ${name}`, tall <= 90, tall);
   }
   await b.send('Emulation.clearDeviceMetricsOverride');
 }
@@ -317,7 +371,9 @@ async function testOffline(b) {
   ok('OFFLINE: app and map open', await b.until(`state.mapKind === 'saved'`));
   ok('OFFLINE: spots are there', await b.until(`state.spots.length === 2`));
   ok('OFFLINE: depth reads', await b.until(`document.querySelector('#r-kind').textContent === 'measured'`));
-  await sleep(2000);
+  await b.run(`(setFollow(false), void state.map.setView([58.372, -134.66], 16, { animate: false }))`);
+  ok('OFFLINE: soundings appear', await b.until(`${inked} > 5000`), await b.run(inked));
+  await sleep(1000);
   await b.screenshot('5_offline');
 }
 
@@ -356,6 +412,8 @@ async function savesTheMap(url, profile, stopServer) {
   await b.send('Page.navigate', { url });
   await testOnlineMap(b);
   await testReadout(b);
+  await testPale(b);
+  await testSoundings(b);
   await testSpots(b, profile);
   await testPanels(b);
   await testLostGps(b);

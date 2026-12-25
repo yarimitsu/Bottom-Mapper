@@ -1,8 +1,9 @@
 // Small web server for trying the app on this computer with the full map.
-//   node tools/serve.js [PORT]        then open the address it prints
+//   node tools/serve.js [PORT] [--open]        --open also opens it in the browser
 // Python's http.server cannot send parts of a file, which the map needs.
 const fs = require('fs');
 const http = require('http');
+const { spawn } = require('child_process');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -29,7 +30,20 @@ function createServer() {
 
 if (require.main === module) {
   const port = Number(process.argv[2]) || 8010;
+  const url = `http://localhost:${port}/`;
+  const open = () => {
+    if (process.argv.includes('--open')) spawn('cmd', ['/c', 'start', '', url], { stdio: 'ignore' });
+  };
+  const server = createServer();
+  server.on('error', (err) => {
+    if (err.code !== 'EADDRINUSE') throw err;
+    console.log(`Port ${port} is in use, probably by an earlier window of this server.`);
+    open();
+  });
   // Only reachable from this computer
-  createServer().listen(port, '127.0.0.1', () => console.log(`Open http://localhost:${port}/   (Ctrl+C to stop)`));
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Bottom Mapper is at ${url}   Close this window to stop it.`);
+    open();
+  });
 }
 module.exports = { createServer };
