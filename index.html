@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d2c40">
+<title>Bottom Mapper | Ocean Bight</title>
+<meta name="description" content="Nautical chart and measured bottom relief for Juneau, Lynn Canal, Icy Strait and Cross Sound, Alaska. Works on a tablet or phone with no signal.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div id="alert" class="hidden" role="alert"></div>
+
+<div id="readout">
+  <div class="brand"><img src="icon-192.png" alt="Ocean Bight logo" width="48" height="48"><h1>Bottom Mapper</h1></div>
+  <div class="cell"><span class="lab">Speed</span><b id="r-sog">-</b></div>
+  <div class="cell"><span class="lab">Course</span><b id="r-cog">-</b></div>
+  <div id="r-depth-cell" class="cell wide"><span class="lab"><span id="r-where">Depth under boat</span><span class="tide">, average low tide</span></span><b id="r-depth">-</b><span id="r-kind" class="sub"></span></div>
+  <div class="cell wide"><span class="lab">Position</span><button id="b-gps">Show my position</button><span id="r-pos"></span><span id="r-acc" class="sub"></span></div>
+</div>
+
+<button id="map-state" class="hidden"></button>
+
+<div id="goto" class="hidden">
+  <div><span class="lab">Going to</span><b id="g-name"></b></div>
+  <div id="g-info"></div>
+  <button id="g-stop">Stop</button>
+</div>
+
+<div id="buttons">
+  <button id="b-follow" aria-pressed="false">Follow</button>
+  <button id="b-mark">Mark spot</button>
+  <button id="b-spots">Spots</button>
+  <button id="b-options">Options</button>
+  <button id="b-help">Help</button>
+</div>
+
+<!-- Saved spots -->
+<div id="p-spots" class="panel hidden">
+  <header><h2>Spots</h2><button class="close">Close</button></header>
+  <div id="spot-list"></div>
+  <p class="hint">Press and hold the map to add a spot anywhere. Spots are stored only on this device, so
+    export a copy regularly.</p>
+  <div class="row"><button id="s-export">Export GPX</button><button id="s-import">Import GPX</button></div>
+  <input id="s-file" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml,application/octet-stream" hidden>
+</div>
+
+<!-- Options -->
+<div id="p-options" class="panel hidden">
+  <header><h2>Options</h2><button class="close">Close</button></header>
+  <h3>Map on this device</h3>
+  <p id="m-state"></p>
+  <button id="m-save" class="primary hidden">Save map</button>
+  <div id="m-progress" class="progress hidden"><div></div></div>
+  <h3>Display</h3>
+  <label class="slider">Bottom color <input id="m-depth" type="range" min="0" max="100" step="5"></label>
+  <label class="slider">Chart <input id="m-chart" type="range" min="0" max="100" step="5"></label>
+  <div class="row" id="m-units">
+    <button data-u="ft">Feet</button>
+    <button data-u="fm">Fathoms</button>
+    <button data-u="m">Meters</button>
+  </div>
+  <h3>Depth colors</h3>
+  <div id="ramp"></div>
+  <p><b>Bright</b>: measured by sonar. The ledges and holes are real.</p>
+  <p><b>Pale</b>: estimated between scattered soundings. The broad shape is a fair guide, but rocks and pinnacles may
+    be missing. Triangles are a sign of the estimate, not of the bottom.</p>
+  <h3>Other maps</h3>
+  <button id="m-load">Open a map file</button>
+  <p id="m-info" class="hint"></p>
+</div>
+
+<!-- Help -->
+<div id="p-help" class="panel hidden">
+  <header><h2>Help</h2><button class="close">Close</button></header>
+  <p><b>Not for navigation.</b> Use this with a chartplotter, not in place of one.</p>
+
+  <h3>Buttons</h3>
+  <dl>
+    <dt>Follow</dt><dd>Light blue: the map stays centered on the boat. Dragging the map turns it off; tap to turn it back on.</dd>
+    <dt>Mark spot</dt><dd>Saves the boat's position at the moment you tap. Add a name, then tap Save.</dd>
+    <dt>Spots</dt><dd>Lists saved spots, nearest first. Tap a name to see, edit or delete it. Tap <b>Go to</b> for
+      distance and bearing.</dd>
+    <dt>Options</dt><dd>Fades the chart or the bottom color, changes units, and saves the map for use with no signal.</dd>
+    <dt>Press and hold the map</dt><dd>Adds a spot at that place.</dd>
+  </dl>
+
+  <h3>Boat and GPS</h3>
+  <ul>
+    <li>The red arrow points the way the boat is moving. It is a dot until the boat first moves faster than about
+      1 knot.</li>
+    <li>The circle around the boat shows how accurate the position is.</li>
+    <li>Course and bearings are true, not magnetic.</li>
+    <li>If <b>GPS LOST</b> appears, the boat on the map is at its last known position, not its current one.</li>
+    <li>Keep the app on the screen. The position stops updating when the screen is off or another app is open.</li>
+  </ul>
+
+  <h3>Depth</h3>
+  <ul>
+    <li>The banner shows the depth under the boat. Move a mouse over the map, or touch it, and it shows the depth
+      there instead. A crosshair marks the place you touched, and after 10 seconds the boat's depth returns.</li>
+    <li>Depths come from the map. They are not a sounder reading.</li>
+    <li>It is for average low tide (MLLW). On a minus tide the water is shallower than shown.</li>
+    <li><b>Measured</b> comes from sonar. <b>Estimated</b> can be wrong by 30 feet or more.</li>
+    <li>Numbers printed on the chart are always feet. If the chart and the readout disagree, trust the shallower
+      one.</li>
+  </ul>
+
+  <h3>If something is wrong</h3>
+  <dl>
+    <dt>No position</dt><dd>Turn on Location in the device's settings, then go outside. With no signal the first
+      fix can take several minutes. Airplane mode is fine.</dd>
+    <dt>"Location is not allowed"</dt><dd>On Android, open Settings, Apps, then Chrome (and Bottom Mapper, if listed),
+      then Permissions, then Location. Choose "Allow only while using the app" and turn on "Use precise
+      location". In Chrome, also check Settings, Site settings, Location. Then reopen the app. On
+      an iPhone, open Settings, Privacy &amp; Security, Location Services, and check Safari Websites.</dd>
+    <dt>The map is blank</dt><dd>Zoom out: you may be outside the mapped area. If a red button says the map is not
+      saved, go back to wifi, tap Options, then Save map.</dd>
+  </dl>
+
+  <h3>Keep your spots safe</h3>
+  <p>Spots are only on this device. Uninstalling the app or clearing Chrome's data deletes the spots and the map. In
+    Spots, tap <b>Export GPX</b>, then copy the file from Downloads to another device.</p>
+
+  <h3>Ready for no signal?</h3>
+  <p id="h-offline">Checking.</p>
+</div>
+
+<!-- Spot editor -->
+<div id="p-edit" class="panel hidden">
+  <header><h2 id="e-title">Spot</h2><button class="close">Cancel</button></header>
+  <label>Name <input id="e-name" type="text" autocomplete="off" maxlength="60"></label>
+  <label>Notes <textarea id="e-notes" rows="3"></textarea></label>
+  <p id="e-where" class="hint"></p>
+  <div class="row">
+    <button id="e-save" class="primary">Save</button>
+    <button id="e-goto">Go to</button>
+    <button id="e-delete" class="danger">Delete</button>
+  </div>
+</div>
+
+<input id="pack-file" type="file" hidden>
+
+<script src="vendor/leaflet.js"></script>
+<script src="nav.js"></script>
+<script src="pack.js"></script>
+<script src="layers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
